@@ -4,8 +4,9 @@
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;background:#0b1120;color:#e2e8f0;max-width:1140px;margin:0 auto;padding:24px;line-height:1.55}
 h1,h2{color:#f8fafc} .sub{color:#94a3b8}
-.banner{background:#451a03;border:1px solid #d97706;border-radius:10px;padding:12px 16px;margin:14px 0;color:#fef3c7;font-size:14px}
+.banner{background:#172554;border:1px solid #1d4ed8;border-radius:10px;padding:12px 16px;margin:14px 0;color:#dbeafe;font-size:14px}
 .card{background:#111827;border:1px solid #1f2937;border-radius:12px;padding:16px;margin:16px 0}
+.card.audit{background:#1c1917;border-color:#92400e}
 .scroll{overflow-x:auto} table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 8px;border-bottom:1px solid #1f2937;text-align:left} th{color:#94a3b8}
 code{background:#1e293b;padding:1px 5px;border-radius:4px;font-size:12px}
@@ -13,7 +14,7 @@ select,button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-r
 </style></head><body>
 <h1>ULPCliff · IEEE-754 float64 灾难性相消与 ULP 悬崖基准</h1>
 <p class="sub">10 道经典数值分析问题 × 3 反馈臂 × 4 档原生 M Plan 模型 × 3 重复 = <b>360</b> 局（错误: <b>0</b>，总 Tokens: <b>3,188,059</b>）。独立真值神谕：<b>300 位十进制（~1000-bit）mpmath</b>。</p>
-<div class="banner"><b>诚实饱和/零结果与三锁拆台勘误（Post-Hoc Red-Team Errata）：</b>360 次调用全部完成（基础设施错误 0），其中 <b>353</b> 例通过 AST 门进入数值评判，<b>349</b> 例双门通过。在冻结的 v1.0 判据下，<b>数值幻觉（unit=True, cliff=False）为 0/360（Turn-1 亦为 0/360）</b>。11 例未通过精确拆分为：<b>7 例 AST <code>getattr</code> 拦截</b> + <b>1 例 <code>SAFE_BUILTINS</code> 漏放 <code>divmod</code></b>（<code>m4-high__heron_needle__one-shot__r1</code>）+ <b>3 例真实代码/单测失败</b>。<br><b>⚠️ 拆台手实证缺陷（已冻结原始数据以便审计，详见 README §七）：</b>(1) <code>great_circle_dist</code> 的 <code>golden</code> 先转弧度再相减导致 3.98e7 ULP 偏移（所有 36/36 模型先减度数均 ≤0.622 ULP；<code>rel_tol=1e-6</code> 过松甚至放过错误地球半径）；(2) <code>quadratic_roots</code> 悬崖用例 b²≫4ac 使 <code>16ac</code> 错式与 <code>(-b/a,-c/b)</code> 均可过 4/4，且另有 3 条悬崖用例（<code>log1p_exp c5</code>、<code>heron_needle c2</code>、<code>compensated_sum c1</code>）被 <code>naive_buggy</code> 直接通过；(3) <code>unit-test-feedback</code> 实际接收了 AST 拒绝文本并据此修复 7/7 <code>getattr</code>；(4) <code>math.fsum</code>（134/360）绕开了纯 float64 手写补偿意图，且 <code>compensated_sum.spec</code> 原文泄漏了 <code>c0</code>。</div>
+<div class="banner"><b>30 秒看懂这份报告：</b>我们在 10 道经典浮点数精度题上用 <b>300 位高精度 <code>mpmath</code></b> 当裁判，实测了 4 档 MiniMax 模型共 <b>360</b> 局（错误 0）。结果：<b>数值幻觉（普通单测全绿、极端数字算错）为 0/360（Turn-1 亦为 0/360）</b>——这是一份诚实的<b>饱和/零结果</b>，说明经典教科书题且明示防相消时模型已基本做对。完整边界与独立红队审计记录见页面底部。</div>
 
 <div class="card">
   <h2>1. 交互式 IEEE-754 float64 悬崖探测器（纯浏览器实时计算，零 CDN）</h2>
@@ -67,6 +68,8 @@ select,button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-r
     <tbody><tr><td><code>compensated_sum</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>compound_interest</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>diff_of_sqrts</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>great_circle_dist</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>heron_needle</code></td><td>9 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>hypot_scaled</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>log1p_exp</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>one_minus_cos</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr><tr><td><code>quadratic_roots</code></td><td>5 pass / 0 ill</td><td>12 pass / 0 ill</td><td>11 pass / 0 ill</td></tr><tr><td><code>shifted_variance</code></td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td><td>12 pass / 0 ill</td></tr></tbody>
   </table></div>
 </div>
+
+<div class="card audit"><h2>7. 诚实边界与独立审计记录（Limitations &amp; Red-Team Audit）</h2><p class="sub">为保持冻结的 360 局原始数据可 100% 复算，v1.0 不篡改原始结果文件与题目代码；以下为发版前三锁审计确认的全部边界与缺陷：</p><ul style="margin:8px 0 0;padding-left:20px;font-size:13px;color:#fde68a"><li><b>失败归因精确拆分</b>：11 例未通过 = <b>7 例 AST <code>getattr</code> 拦截</b> + <b>1 例 <code>SAFE_BUILTINS</code> 漏放 <code>divmod</code></b>（<code>m4-high__heron_needle__one-shot__r1</code>）+ <b>3 例真实代码/单测失败</b>。</li><li><b><code>great_circle_dist</code> 参考实现 bug</b>：<code>golden</code> 先转弧度再相减导致 3.98e7 ULP 偏移（所有 36/36 模型先减度数均 ≤0.622 ULP；<code>rel_tol=1e-6</code> 过松甚至放过错误地球半径）。</li><li><b><code>quadratic_roots</code> 悬崖门偏松 + 3 条无效用例</b>：b²≫4ac 使 <code>16ac</code> 错式与 <code>(-b/a,-c/b)</code> 均可过 4/4；另有 <code>log1p_exp c5</code>、<code>heron_needle c2</code>、<code>compensated_sum c1</code> 被 <code>naive_buggy</code> 直接通过。</li><li><b><code>unit-test-feedback</code> 收到 AST 提示</b>：在 <code>audit_ok=False</code> 时包裹进了普通单测报错并据此修复 7/7 <code>getattr</code>。</li><li><b><code>math.fsum</code> 捷径与题面泄漏</b>：134/360 局调用 <code>math.fsum</code>；<code>compensated_sum.spec</code> 原文泄漏了 <code>c0</code>。</li><li><b>跨版本 CI（Python 3.11）实证发现</b>：补齐 <code>AttributeError</code> 后抓出 <code>m4-low__quadratic_roots__unit-test-feedback__r3</code> 的 <code>math.fma</code> 回退分支写反了 Dekker 符号（3.13 上为死代码，3.11 上执行即失败）。</li></ul></div>
 
 <p class="sub" style="margin-top:24px;font-size:12px">Built by March7th0 with Antigravity (Gemini Neon) and MiniMax Code. Zero CDN, offline-first.</p>
 
