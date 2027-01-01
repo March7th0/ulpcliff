@@ -61,6 +61,7 @@ SAFE_BUILTINS: dict[str, Any] = {
     "sum": sum,
     "tuple": tuple,
     "zip": zip,
+    "AttributeError": AttributeError,
     "ValueError": ValueError,
     "ZeroDivisionError": ZeroDivisionError,
     "OverflowError": OverflowError,
