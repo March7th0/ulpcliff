@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and checks
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests benchmark
+      - name: Unit tests
+        run: pytest -q -W error
+      - name: Pre-flight oracle gate (0-LLM)
+        run: python benchmark/run_benchmark.py --preflight
+      - name: Verify committed benchmark results & recompute mpmath oracle
+        run: python benchmark/verify_results.py --ci --recompute
