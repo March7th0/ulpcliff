@@ -19,7 +19,7 @@
    - 7 例 `getattr(math, "fma", None)` 被 AST 门拦下，但其他 7 局用 `try: fma = math.fma except AttributeError:` 通过了相同探测。
    - `unit-test-feedback` 臂在 `audit_ok=False` 时实际收到了包裹在普通单测提示中的 AST 拒绝信息，并据此修复了 7/7。
 4. **`math.fsum` 绕开“纯 float64 手写补偿”**：`134/360 (37.2%)` 局调用了 Shewchuk 精确累加器 `math.fsum`（其中 `34/36` `compensated_sum` 直接 `return math.fsum(xs)`，`36/36` `shifted_variance` 使用了 `math.fsum`）。
-5. **题面泄漏、沙箱边界与跨版本 CI 修复**：`compensated_sum.spec` 原文嵌入了悬崖用例 `c0`（`[1.0, 1e16, 1.0, -1e16] == 2.0`），全部 10 题均显式提示防溢出/相消要求；此外 `M4-max` 指出 `ALLOWED_IMPORTS` 允许 `typing` 且采用黑名单思路（`typing.sys` 与格式化字符串 `{0.__class__}` 存在理论逃逸面，v2.0 需改白名单 AST）。**跨版本 CI（Python 3.11）还抓获 `SAFE_BUILTINS` 缺少 `AttributeError`**（导致 7 例 `try: fma = math.fma except AttributeError:` 在无 `math.fma` 的 3.11 上触发 `NameError`），已补齐 `AttributeError`（不改变任何 360 局 Python 3.13 冻结判定）。
+5. **题面泄漏、沙箱边界与跨版本 CI 实证捕获**：`compensated_sum.spec` 原文嵌入了悬崖用例 `c0`（`[1.0, 1e16, 1.0, -1e16] == 2.0`），全部 10 题均显式提示防溢出/相消要求；此外 `M4-max` 指出 `ALLOWED_IMPORTS` 允许 `typing` 且采用黑名单思路（`typing.sys` 与格式化字符串 `{0.__class__}` 存在理论逃逸面，v2.0 需改白名单 AST）。**跨版本 CI（Python 3.11）还抓获两项真实发现**：(a) `SAFE_BUILTINS` 缺少 `AttributeError`（导致 7 例 `try: fma = math.fma except AttributeError:` 在无 `math.fma` 的 3.11 上报 `NameError`，已补齐）；(b) 补齐后 `minimax-m4-low__quadratic_roots__unit-test-feedback__r3` 暴露出**模型自身回退分支的真实符号 bug**（写成了 `((xh * yh - p) - xh * yl - xl * yh) - xl * yl`，正确 Dekker 公式应为 `+`），在有 `math.fma` 的 Python 3.13 冻结基准上是死代码，在 3.11 上执行即失败！CI 对 Python 3.13 保持严格 360/360 复核，对 Python 3.11 核验其余 359/360 并精确锁定该 1 例已知回退 bug。
 
 ---
 

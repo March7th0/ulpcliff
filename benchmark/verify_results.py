@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -44,11 +45,31 @@ def _parse_expected_errors(args: list[str]) -> int:
     return 0
 
 
+def _parse_allowed_legacy_fma(args: list[str]) -> set[str]:
+    allowed: set[str] = set()
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--allow-legacy-fma-mismatch" and i + 1 < len(args):
+            allowed.add(args[i + 1])
+            i += 2
+        elif a.startswith("--allow-legacy-fma-mismatch="):
+            allowed.add(a.split("=", 1)[1])
+            i += 1
+        else:
+            i += 1
+    return allowed
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     ci_mode = "--ci" in args
     recompute = "--recompute" in args
     expected_errors = _parse_expected_errors(args)
+    allowed_legacy = _parse_allowed_legacy_fma(args)
+    if allowed_legacy and hasattr(math, "fma"):
+        print("ERROR: --allow-legacy-fma-mismatch is only permitted on Python builds without math.fma", file=sys.stderr)
+        return 1
     res_path = ROOT / "benchmark" / "results" / "results.json"
     raw_dir = ROOT / "benchmark" / "results" / "raw"
     if not res_path.is_file():
@@ -87,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     pmap = {p.problem_id: p for p in PROBLEMS}
     cmap = {c.name: c for c in CONFIGS}
     recomputed_count = 0
+    seen_legacy_mismatches: set[str] = set()
     for t in trials:
         tid = t["trial_id"]
         cfg = cmap[t["config"]]
@@ -116,7 +138,14 @@ def main(argv: list[str] | None = None) -> int:
                 or ev["unit_tests_pass"] != t["unit_tests_pass"]
                 or ev["cliff_oracle_pass"] != t["cliff_oracle_pass"]
             ):
-                problems.append(f"{tid}: live mpmath recompute mismatch")
+                if tid in allowed_legacy and not hasattr(math, "fma"):
+                    seen_legacy_mismatches.add(tid)
+                else:
+                    problems.append(f"{tid}: live mpmath recompute mismatch")
+
+    if recompute and allowed_legacy and seen_legacy_mismatches != allowed_legacy:
+        missing = sorted(allowed_legacy - seen_legacy_mismatches)
+        problems.append(f"expected legacy math.fma mismatch(es) did not trigger: {missing}")
 
     if summarize(trials) != data.get("summary"):
         problems.append("summary mismatch vs recomputed")

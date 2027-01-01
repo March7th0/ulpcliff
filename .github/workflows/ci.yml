@@ -30,4 +30,9 @@ jobs:
       - name: Pre-flight oracle gate (0-LLM)
         run: python benchmark/run_benchmark.py --preflight
       - name: Verify committed benchmark results & recompute mpmath oracle
-        run: python benchmark/verify_results.py --ci --recompute
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.11" ]; then
+            python benchmark/verify_results.py --ci --recompute --allow-legacy-fma-mismatch minimax-m4-low__quadratic_roots__unit-test-feedback__r3
+          else
+            python benchmark/verify_results.py --ci --recompute
+          fi
